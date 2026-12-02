@@ -1,14 +1,20 @@
-# {{description}}
+# Handle Stripe webhooks in a Laravel Go application
 
-[![Latest version](https://img.shields.io/github/v/release/{{owner}}/{{repository}}?style=flat-square)](https://github.com/{{owner}}/{{repository}}/releases)
-[![Tests](https://img.shields.io/github/actions/workflow/status/{{owner}}/{{repository}}/ci.yml?branch=main&style=flat-square)](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/{{owner}}/{{repository}}.svg)](https://pkg.go.dev/github.com/{{owner}}/{{repository}})
+[![Latest version](https://img.shields.io/github/v/release/spatie/laravel-stripe-webhooks-go?style=flat-square)](https://github.com/spatie/laravel-stripe-webhooks-go/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-stripe-webhooks-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-stripe-webhooks-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/spatie/laravel-stripe-webhooks-go.svg)](https://pkg.go.dev/github.com/spatie/laravel-stripe-webhooks-go)
 
-{{description}}
+[Stripe](https://stripe.com) can notify your application of events using webhooks. This package is being ported from [Laravel Stripe Webhooks](https://github.com/spatie/laravel-stripe-webhooks). It will verify incoming requests, log valid calls to the database, and dispatch jobs or events for the event types your application handles.
+
+The port is not ready for application use. Signature verification is implemented. Storage, duplicate filtering, Laravel registration and queue integration are waiting for [Laravel Webhook Client Go](https://github.com/spatie/laravel-webhook-client-go) v0.1.0. There is no Stripe Webhooks Go release yet.
+
+This package will not handle what should be done after the webhook request has been validated and the right job or event is called. You should still code up any work regarding payments yourself.
+
+Before using this package we highly recommend reading [Stripe's webhook documentation](https://docs.stripe.com/webhooks).
 
 ## Support us
 
-[<img src="https://spatie.be/github-ad-image/{{repository}}.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/{{repository}})
+[<img src="https://spatie.be/github-ad-image/laravel-stripe-webhooks-go.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/laravel-stripe-webhooks-go)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -16,40 +22,19 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer. After the first release:
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`. Installation instructions will be available after Webhook Client Go v0.1.0 is released and the integration is tested.
 
-```sh
-go get github.com/{{owner}}/{{repository}}@v0.1.0
-```
-
-During development, use `go work init . ../{{repository}}` from a neighboring application instead of committing a local `replace` directive.
-
-Install the package explicitly in `bootstrap/app.go`:
-
-```go
-import (
-    "github.com/{{owner}}/{{repository}}"
-    laravel "go.laravel.com"
-)
-
-func Options() laravel.Options {
-    return laravel.Options{
-        Packages: []laravel.Package{ {{package_name}}.New() },
-    }
-}
-```
-
-This package requires Laravel Go `go.laravel.com v0.1.0`.
+The module path is `github.com/spatie/laravel-stripe-webhooks-go`. Do not use an unreleased version to handle payments.
 
 ## Usage
 
-```go
-message := {{package_name}}.From(r).Message
-```
+The current implementation exposes `SignatureValidator.VerifyAt` for verifying the original body bytes and timestamped `Stripe-Signature` header. Its zero value enables verification with a five-minute tolerance. `SkipVerification` explicitly disables verification for local development only.
 
-`r` is the handler's `*web.Request`. From a job or listener, pass its `context.Context` instead. The service defaults to `Hello from Spatie!`. Set `{{env_prefix}}_MESSAGE` or pass a callback to `New(func(cfg *{{package_name}}.Config) { cfg.Message = "Custom message" })`. Explicit callbacks run after environment defaults. Set `cfg.Service` to supply a service instance instead of creating one from `cfg.Message`.
+The [documentation source](docs/introduction.md) follows the PHP README's sections. It is not yet published on spatie.be.
 
-See the [documentation](https://spatie.be/docs/{{repository}}/v1/introduction).
+## Advanced usage
+
+The completed port will preserve custom stored models, processing jobs and profiles. It will use Webhook Client Go's released contracts rather than a second storage or queue implementation. See the [advanced usage notes](docs/advanced-usage.md).
 
 ## Testing
 
@@ -72,7 +57,7 @@ Please review [our security policy](SECURITY.md) on how to report security vulne
 ## Credits
 
 - [Freek Van der Herten](https://github.com/freekmurze)
-- [All Contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [All Contributors](https://github.com/spatie/laravel-stripe-webhooks-go/graphs/contributors)
 
 ## License
 
