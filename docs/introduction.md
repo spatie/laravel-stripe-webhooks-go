@@ -9,6 +9,4 @@ This package will not handle what should be done after the webhook request has b
 
 Before using this package we highly recommend reading [Stripe's webhook documentation](https://docs.stripe.com/webhooks).
 
-Storage, response policies and native queue dispatch build on [Webhook Client Go](https://github.com/spatie/laravel-webhook-client-go). Signature verification is local and does not call Stripe's API.
-
 Start with [installation and setup](installation-and-setup.md), then read [usage](usage.md).
