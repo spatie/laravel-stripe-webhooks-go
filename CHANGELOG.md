@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Reload the first-stage call through native Laravel queue model serialization instead of processing a stale snapshot.
+- Use an existence query for duplicate detection without loading the complete stored payload.
+- Update Webhook Client to v0.1.1 for correct empty attachment handling.
+- Drain pending v0.1.0 processing jobs before upgrading workers. Non-ORM storage must provide a custom processing job.
+
 ## 0.1.0
 
 - Port Laravel Stripe Webhooks to Go using Webhook Client Go v0.1.0.

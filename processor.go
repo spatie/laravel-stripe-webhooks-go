@@ -2,7 +2,6 @@ package stripewebhooks
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 
@@ -32,11 +31,7 @@ func (DatabaseCallModel) Payload(call webhookclient.WebhookCall) map[string]any 
 }
 
 func (DatabaseCallModel) HasEvent(ctx context.Context, id string) (bool, error) {
-	_, err := model.Query[webhookclient.WebhookCall]().WhereEq("name", "stripe").WhereEq("payload->id", id).First(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
+	return model.Query[webhookclient.WebhookCall]().WhereEq("name", "stripe").WhereEq("payload->id", id).Exists(ctx)
 }
 
 // Profile filters sequential duplicates using the selected model's lookup.
@@ -76,9 +71,9 @@ type service[T any] struct {
 }
 
 // ProcessStripeWebhookJob is the replaceable native first-stage processing job.
-// Call is serialized as the application's selected type, not a live request.
+// Call is a native model, reloaded by the worker using its primary key.
 type ProcessStripeWebhookJob[T any] struct {
-	Call T `json:"call"`
+	Call T `json:"call" queue:"model"`
 }
 
 func (j ProcessStripeWebhookJob[T]) Handle(ctx context.Context) error {

@@ -8,10 +8,10 @@ Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 You can install the package with Go:
 
 ```sh
-go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.0
+go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.1
 ```
 
-The package depends on Webhook Client Go v0.1.0. Go resolves that dependency automatically. Adding a Go module does not activate it. Install the package explicitly in `bootstrap/app.go`:
+The package depends on Webhook Client Go v0.1.1. Go resolves that dependency automatically. Adding a Go module does not activate it. Install the package explicitly in `bootstrap/app.go`:
 
 ```go
 import (

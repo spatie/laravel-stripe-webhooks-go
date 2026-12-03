@@ -23,7 +23,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.0
+go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.1
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -65,6 +65,8 @@ Import `webhookclient` from `github.com/spatie/laravel-webhook-client-go`. `Hand
 The package dispatches a typed `stripewebhooks.Event[webhookclient.WebhookCall]` before the matching job. An optional `DefaultJob` handles unmapped event types. Without a matching or default job, the call is still stored and its event is dispatched.
 
 Set up your queue connection and its tables, then run a worker for `payments`. Jobs and listeners must be idempotent. Duplicate delivery filtering is not an exactly-once guarantee.
+
+The first-stage job queues the call's primary key and reloads the model on the worker. Drain pending v0.1.0 processing jobs before upgrading to v0.1.1 because their serialized representation changed. Non-ORM storage needs a custom `ProcessingJob`.
 
 See [usage](docs/usage.md) for jobs, events and error handling.
 

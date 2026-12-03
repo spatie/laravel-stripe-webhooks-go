@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func post(client *laraveltest.Client, path, body, secret string) *webtest.Respon
 
 func stored(t testing.TB, client *laraveltest.Client, id string) wc.WebhookCall {
 	t.Helper()
-	call, err := model.Query[wc.WebhookCall]().WhereEq("payload->id", id).First(client.Context())
+	call, err := model.Query[wc.WebhookCall]().WhereEq("name", "stripe").WhereEq("payload->id", id).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func stored(t testing.TB, client *laraveltest.Client, id string) wc.WebhookCall 
 }
 
 type PaidJob struct {
-	Call wc.WebhookCall `json:"call"`
+	Call wc.WebhookCall `json:"call" queue:"model"`
 }
 
 func (j PaidJob) Handle(ctx context.Context) error {
@@ -69,7 +70,7 @@ func (j PaidJob) Handle(ctx context.Context) error {
 }
 
 type FallbackJob struct {
-	Call wc.WebhookCall `json:"call"`
+	Call wc.WebhookCall `json:"call" queue:"model"`
 }
 
 func (j FallbackJob) Handle(ctx context.Context) error {
@@ -101,6 +102,12 @@ func TestSignedDeliveryRunsBothRegisteredQueueStagesAndFiltersDuplicates(t *test
 	client.AssertDatabaseCount("webhook_calls", 4)
 	client.AssertDatabaseCount("jobs", 3)
 	client.AssertDatabaseHas("jobs", db.Values{"queue": "payments"})
+	current := stored(t, client, "evt_shared")
+	payload := maps.Clone(current.Payload.V)
+	payload["account"] = "acct_current"
+	if err := model.Update(client.Context(), &current, db.Values{"payload": db.NewJSON(payload)}); err != nil {
+		t.Fatal(err)
+	}
 	client.Command("queue:work --queue=payments --stop-when-empty").AssertSuccessful()
 	client.AssertDatabaseCount("jobs", 0)
 	client.AssertDatabaseCount("failed_jobs", 0)
@@ -108,7 +115,7 @@ func TestSignedDeliveryRunsBothRegisteredQueueStagesAndFiltersDuplicates(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paid.URL != "paid:acct_731" || paid.Payload.V["type"] != "invoice.paid" || paid.Headers.V.Get("X-Trace") != "trace-19" || paid.Exception != nil {
+	if paid.URL != "paid:acct_current" || paid.Payload.V["type"] != "invoice.paid" || paid.Headers.V.Get("X-Trace") != "trace-19" || paid.Exception != nil {
 		t.Fatalf("incorrect paid call: %+v", paid)
 	}
 	if call := stored(t, client, "evt_other"); call.URL != "fallback:charge.failed" {
@@ -119,7 +126,7 @@ func TestSignedDeliveryRunsBothRegisteredQueueStagesAndFiltersDuplicates(t *test
 	}
 	events.AssertDispatchedTimes[sw.Event[wc.WebhookCall]](3)
 	events.AssertDispatched(func(e sw.Event[wc.WebhookCall]) bool {
-		return e.Name() == "stripe-webhooks::invoice.paid" && e.Call.ID == paid.ID && e.Call.Payload.V["account"] == "acct_731"
+		return e.Name() == "stripe-webhooks::invoice.paid" && e.Call.ID == paid.ID && e.Call.Payload.V["account"] == "acct_current"
 	})
 }
 
@@ -161,8 +168,9 @@ func TestMissingTypeIsSavedWithoutEventsAndReplayUsesTheCorrectedStoredCall(t *t
 		t.Fatalf("missing exception: %+v", call)
 	}
 	events.AssertNothingDispatched()
-	call.Payload.V["type"] = "invoice.created"
-	if err := model.Update(client.Context(), &call, db.Values{"payload": call.Payload}); err != nil {
+	payload := maps.Clone(call.Payload.V)
+	payload["type"] = "invoice.created"
+	if err := model.Update(client.Context(), &call, db.Values{"payload": db.NewJSON(payload)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sw.Retry(client.Context(), &call); err != nil {
@@ -278,7 +286,7 @@ func (j CustomJob) Handle(ctx context.Context) error {
 }
 
 type CustomProcessing struct {
-	Call CustomCall `json:"call"`
+	Call CustomCall `json:"call" queue:"model"`
 }
 
 func (j CustomProcessing) Handle(ctx context.Context) error {

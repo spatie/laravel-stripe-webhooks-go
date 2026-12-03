@@ -17,7 +17,9 @@ return stripewebhooks.Retry(ctx, &call)
 
 Use an application context from a handler, job or command. `Retry` clears the previous exception and dispatches the configured first-stage processing job. That job saves missing-type, listener and dispatch failures. A successful enqueue does not mean a queued application job has completed. Later execution failures belong to Laravel's failed-job handling.
 
-The default first-stage job serializes the complete selected call as a snapshot. Load the current stored call before retrying, as above. Your own application job can use a `queue:"model"` field to reload its native model when a worker executes it.
+The default first-stage job uses a native `queue:"model"` field. It queues the primary key and reloads the selected call model before processing, so stored corrections made before execution reach events and mapped jobs. Laravel discards the job if the model was deleted. Your own application jobs should use the same tag when they need current model data.
+
+This changed in v0.1.1. Drain pending v0.1.0 processing jobs before upgrading workers because the queued representation changed from a full model to its primary key. Custom storage that does not use a native Laravel model must supply its own `ProcessingJob` with serializable IDs or data and its own lookup policy.
 
 ## Performing custom logic
 
@@ -25,7 +27,7 @@ You can add logic before or after event and job dispatch by replacing `Processin
 
 ```go
 type CustomProcessing struct {
-    Call webhookclient.WebhookCall `json:"call"`
+    Call webhookclient.WebhookCall `json:"call" queue:"model"`
 }
 
 func (j CustomProcessing) Handle(ctx context.Context) error {

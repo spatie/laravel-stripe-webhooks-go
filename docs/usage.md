@@ -17,7 +17,7 @@ Here is an application job:
 
 ```go
 type HandleInvoice struct {
-    Call webhookclient.WebhookCall `json:"call"`
+    Call webhookclient.WebhookCall `json:"call" queue:"model"`
 }
 
 func (j HandleInvoice) Handle(ctx context.Context) error {
