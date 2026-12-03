@@ -37,5 +37,7 @@ jobs:
       - name: Check formatting
         shell: bash
         run: test -z "$(gofmt -l .)"
+      - name: Check module archive
+        run: go -C scripts/check-module-archive run .
       - run: go vet ./...
       - run: go test -race -cover ./...
