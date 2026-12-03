@@ -2,6 +2,7 @@ package stripewebhooks_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,6 +12,15 @@ import (
 // The fixture comes from the Rust port and was computed with Python's hmac module.
 const signedBody = `{"id":"evt_17", "type":"invoice.paid"}`
 const signedHeader = "t=1700000000,v1=c0d177b14202ccc15eb610af3b9ea1258ec3ff5e93ed3c58ea058046776933fd"
+
+func ExampleSignatureValidator_VerifyAt() {
+	body := []byte(`{"id":"evt_17", "type":"invoice.paid"}`)
+	header := "t=1700000000,v1=c0d177b14202ccc15eb610af3b9ea1258ec3ff5e93ed3c58ea058046776933fd"
+	validator := stripewebhooks.SignatureValidator{}
+	err := validator.VerifyAt(body, header, "whsec_fixture", time.Unix(1700000000, 0))
+	fmt.Println(err)
+	// Output: <nil>
+}
 
 func TestSignatureChecksOriginalBytesAndTimestampWindow(t *testing.T) {
 	v := stripewebhooks.SignatureValidator{}

@@ -2,13 +2,19 @@
 package stripewebhooks
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"strconv"
 	"strings"
 	"time"
+
+	webhookclient "github.com/spatie/laravel-webhook-client-go"
+	"go.laravel.com/date"
+	"go.laravel.com/web"
 )
 
 var (
@@ -21,6 +27,26 @@ var (
 type SignatureValidator struct {
 	SkipVerification bool
 	Tolerance        time.Duration
+}
+
+// IsValid adapts verification to Webhook Client without consuming the signed body.
+func (v SignatureValidator) IsValid(r *web.Request, cfg webhookclient.WebhookConfig) (bool, error) {
+	if v.SkipVerification {
+		return true, nil
+	}
+	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/") {
+		return false, webhookclient.ErrBodyUnavailable
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return false, err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	err = v.VerifyAt(body, r.Header.Get(cfg.SignatureHeaderName), cfg.SigningSecret, date.Now(r).Truncate(time.Second))
+	if errors.Is(err, ErrInvalidSignature) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // VerifyAt rejects stale and future timestamps outside the configured tolerance.

@@ -4,9 +4,7 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-stripe-webhooks-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-stripe-webhooks-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/spatie/laravel-stripe-webhooks-go.svg)](https://pkg.go.dev/github.com/spatie/laravel-stripe-webhooks-go)
 
-[Stripe](https://stripe.com) can notify your application of events using webhooks. This package is being ported from [Laravel Stripe Webhooks](https://github.com/spatie/laravel-stripe-webhooks). It will verify incoming requests, log valid calls to the database, and dispatch jobs or events for the event types your application handles.
-
-The port is not ready for application use. Signature verification is implemented. Storage, duplicate filtering, Laravel registration and queue integration are waiting for [Laravel Webhook Client Go](https://github.com/spatie/laravel-webhook-client-go) v0.1.0. There is no Stripe Webhooks Go release yet.
+[Stripe](https://stripe.com) can notify your application of events using webhooks. This package can help you handle those webhooks. Out of the box it verifies the Stripe signature of incoming requests and logs valid calls to the database. You can define jobs or listen to events when specific event types hit your app.
 
 This package will not handle what should be done after the webhook request has been validated and the right job or event is called. You should still code up any work regarding payments yourself.
 
@@ -22,19 +20,59 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`. Installation instructions will be available after Webhook Client Go v0.1.0 is released and the integration is tested.
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
-The module path is `github.com/spatie/laravel-stripe-webhooks-go`. Do not use an unreleased version to handle payments.
+```sh
+go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.0
+```
+
+Install the package explicitly in `bootstrap/app.go`:
+
+```go
+import (
+    stripewebhooks "github.com/spatie/laravel-stripe-webhooks-go"
+    laravel "go.laravel.com"
+)
+
+func Options() laravel.Options {
+    return laravel.Options{
+        Packages: []laravel.Package{stripewebhooks.New()},
+    }
+}
+```
+
+Set `STRIPE_WEBHOOK_SECRET` to the signing secret from Stripe's dashboard. Configure your database driver and run your application's migrations to create `webhook_calls`. The package registers `POST /stripe-webhooks` as a bare route without browser CSRF or session middleware. Configure that URL in Stripe's dashboard.
+
+Webhook Client's migration, pruning command and selected job types are registered by this package. You do not need to install another copy of its provider.
 
 ## Usage
 
-The current implementation exposes `SignatureValidator.VerifyAt` for verifying the original body bytes and timestamped `Stripe-Signature` header. Its zero value enables verification with a five-minute tolerance. `SkipVerification` explicitly disables verification for local development only.
+Map a Stripe event type to your application's native job:
 
-The [documentation source](docs/introduction.md) follows the PHP README's sections. It is not yet published on spatie.be.
+```go
+stripewebhooks.New(func(cfg *stripewebhooks.Config) {
+    job := webhookclient.NewQueuedJob(func(call webhookclient.WebhookCall) HandleInvoice {
+        return HandleInvoice{Call: call}
+    })
+    cfg.Jobs["invoice.paid"] = &job
+    cfg.Connection = "database"
+    cfg.Queue = "payments"
+})
+```
+
+Import `webhookclient` from `github.com/spatie/laravel-webhook-client-go`. `HandleInvoice` is your serializable struct with a `Call webhookclient.WebhookCall` field and `Handle(context.Context) error` method. The actual job type is registered for queue workers automatically. Dotted event names and PHP-style underscore keys both work.
+
+The package dispatches a typed `stripewebhooks.Event[webhookclient.WebhookCall]` before the matching job. An optional `DefaultJob` handles unmapped event types. Without a matching or default job, the call is still stored and its event is dispatched.
+
+Set up your queue connection and its tables, then run a worker for `payments`. Jobs and listeners must be idempotent. Duplicate delivery filtering is not an exactly-once guarantee.
+
+See [usage](docs/usage.md) for jobs, events and error handling.
 
 ## Advanced usage
 
-The completed port will preserve custom stored models, processing jobs and profiles. It will use Webhook Client Go's released contracts rather than a second storage or queue implementation. See the [advanced usage notes](docs/advanced-usage.md).
+Use `Retry(ctx, &call)` to retry a stored call. Replace models with `NewWithModel`, profiles with `cfg.Webhook.WebhookProfile`, and the first-stage processing job with `cfg.ProcessingJob`. The selected call type is preserved through storage, duplicate lookup, events and both queue stages.
+
+Named `SigningSecrets` create explicit Connect endpoints. See [advanced usage](docs/advanced-usage.md) for these options and typed payload access. The [documentation](https://spatie.be/docs/laravel-stripe-webhooks-go/v1/introduction) follows the PHP package's sections.
 
 ## Testing
 
