@@ -8,11 +8,13 @@ weight: 4
 All accepted incoming webhook requests are written to the database before processing. After investigating and fixing a failure, retry processing the stored call rather than sending an unsigned HTTP request:
 
 ```go
-call, err := model.Find[webhookclient.WebhookCall](ctx, id)
-if err != nil {
-    return err
+func retryWebhook(ctx context.Context, id int64) error {
+    call, err := model.Find[webhookclient.WebhookCall](ctx, id)
+    if err != nil {
+        return err
+    }
+    return stripewebhooks.Retry(ctx, &call)
 }
-return stripewebhooks.Retry(ctx, &call)
 ```
 
 Use an application context from a handler, job or command. `Retry` clears the previous exception and dispatches the configured first-stage processing job. That job saves missing-type, listener and dispatch failures. A successful enqueue does not mean a queued application job has completed. Later execution failures belong to Laravel's failed-job handling.
@@ -123,17 +125,19 @@ type Invoice struct {
     AmountPaid int64 `json:"amount_paid"`
 }
 
-data, err := json.Marshal(call.Payload.V["data"])
-if err != nil {
-    return err
+func invoiceFrom(call webhookclient.WebhookCall) (Invoice, error) {
+    data, err := json.Marshal(call.Payload.V["data"])
+    if err != nil {
+        return Invoice{}, err
+    }
+    var envelope struct {
+        Object Invoice `json:"object"`
+    }
+    if err := json.Unmarshal(data, &envelope); err != nil {
+        return Invoice{}, err
+    }
+    return envelope.Object, nil
 }
-var envelope struct {
-    Object Invoice `json:"object"`
-}
-if err := json.Unmarshal(data, &envelope); err != nil {
-    return err
-}
-invoice := envelope.Object
 ```
 
 Import `encoding/json/v2`. The Stripe endpoint's configured API version determines payload fields. Model only the fields your application needs. For outgoing API calls from a job, use Laravel's HTTP client with the job context, a timeout and successful-status checking. Keep API keys separate from webhook secrets.
