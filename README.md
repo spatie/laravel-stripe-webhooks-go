@@ -24,10 +24,10 @@ Drain pending v0.1.0 processing jobs before upgrading to v0.1.1. The queued repr
 
 ## Installation
 
-Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.4.0`.
 
 ```sh
-go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.1
+go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.2
 ```
 
 Install the package explicitly in `bootstrap/app.go`:

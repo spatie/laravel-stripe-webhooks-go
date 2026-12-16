@@ -3,10 +3,10 @@ title: Installation and setup
 weight: 2
 ---
 
-Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`. You can install the package with Go:
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.4.0`. You can install the package with Go:
 
 ```sh
-go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.1
+go get github.com/spatie/laravel-stripe-webhooks-go@v0.1.2
 ```
 
 Add the package to `laravel.Options.Packages` in `bootstrap/app.go`:
