@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/spatie/laravel-webhook-client-go v0.1.1
-	go.laravel.com v0.4.0
+	go.laravel.com v0.5.0
 )
 
 require (
